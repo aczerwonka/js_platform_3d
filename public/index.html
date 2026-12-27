@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fikuś w Krainie Gwiazd</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦊</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+<link rel="modulepreload" href="lib/three.module.min.js"><link rel="modulepreload" href="lib/three.core.min.js">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">🦊 Ładowanie…</div>
+
+<section id="title">
+  <h1><span>Fikuś</span> w Krainie Gwiazd</h1>
+  <p class="press">Naciśnij <em>A</em>, żeby zacząć</p>
+  <p id="padinfo"></p>
+  <a id="https">Pad nie działa? Otwórz wersję https</a>
+</section>
+
+<section id="hud">
+  <div class="coins"><i class="coin"></i><b id="coins">0</b></div>
+  <div id="stars"></div>
+  <div id="pows"></div>
+  <div id="hint"></div>
+</section>
+<div id="toast"></div>
+<section id="pause" class="dlg"></section>
+<section id="end" class="dlg"></section>
+<div id="pad" class="dlg"><div><h2>🎮</h2><p>Podłącz pada</p></div></div>
+<div id="fade"></div>
+<pre id="dbg"></pre>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
