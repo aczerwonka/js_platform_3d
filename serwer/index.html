@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Nasze gry</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b3234f'/><path d='M9 23V9h3l4 6 4-6h3v14h-3v-9l-4 6-4-6v9z' fill='white'/></svg>">
+<style>
+:root { --bg: #f6f6f4; --card: #fff; --line: #deded9; --text: #1d1e20; --dim: #66686d; --accent: #b3234f; font-size: clamp(16px, 0.55vw + 10px, 30px); }
+@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --card: #202225; --line: #34373b; --text: #ececea; --dim: #a0a3a8; --accent: #f0648c; } }
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; background: var(--bg); color: var(--text); font: 400 1rem/1.5 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 66rem; margin: 0 auto; padding: clamp(2rem, 7vh, 5rem) clamp(1.25rem, 5vw, 3rem); }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.75rem; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+time { color: var(--dim); font-variant-numeric: tabular-nums; }
+section { margin-top: 2.5rem; }
+h2 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .75rem; }
+.grid a { display: flex; align-items: center; gap: 1rem; min-height: 5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); color: inherit; text-decoration: none; outline: none; }
+.grid a:hover { border-color: var(--dim); }
+.grid a.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ico { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: .45rem; background: var(--bg); font-size: 1.4rem; font-weight: 600; line-height: 1; }
+.txt { min-width: 0; } .txt b { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.txt span { display: block; color: var(--dim); font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
+#msg { margin-top: 2.5rem; color: var(--dim); } #msg:empty { display: none; }
+iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 10; background: #8fd3ff; }
+body.gra { overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Nasze gry</h1><time id="now"></time></header>
+  <main id="main"></main>
+  <p id="msg">Ładowanie…</p>
+</div>
+<script type="module">
+// Działy „Gry” i „Strony” wypełniają się same z katalogów gry/ i strony/ na serwerze.
+// W katalogu może być game.json lub info.json: nazwa, opis, ikona, kolejnosc, dzial.
+// Dodanie gry: serwer/wgraj.sh katalog nazwa
+const $ = (id) => document.getElementById(id);
+const json = async (u) => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
+const tick = () => { $('now').textContent = new Date().toLocaleString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); };
+tick(); setInterval(tick, 10000);
+
+const sections = new Map([['Gry', []], ['Strony', []]]);
+const add = (x) => { const d = String(x.dzial); if (!sections.has(d)) sections.set(d, []); sections.get(d).push(x); };
+let failed = false;
+async function folder(dir, dzial) {
+  // Apache podaje zawartość katalogu jako stronę z linkami
+  let html; try { const r = await fetch(`/${dir}/`, { cache: 'no-store' }); if (!r.ok) throw 0; html = await r.text(); } catch { failed = true; return []; }
+  const list = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')].map((a) => a.getAttribute('href')).filter((h) => /^[^/?.][^/]*\/$/.test(h)).map((h) => decodeURIComponent(h.slice(0, -1)));
+  return Promise.all([...new Set(list)].map(async (name) => {
+    const url = `/${dir}/${encodeURIComponent(name)}/`;
+    return { nazwa: name, dzial, ...((await json(url + (dir === 'gry' ? 'game.json' : 'info.json'))) || {}), url };
+  }));
+}
+const [games, pages, links] = await Promise.all([folder('gry', 'Gry'), folder('strony', 'Strony'), Promise.resolve([])]); // tu można wpisać linki na zewnątrz
+[...games, ...pages].forEach(add);
+for (const l of Array.isArray(links) ? links : []) if (/^(https?:\/\/|\/)/.test(l?.url)) add({ dzial: 'Linki', opis: l.url.replace(/^https?:\/\/(www\.)?|\/$/g, ''), nazwa: l.url, ...l });
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+for (const [name, list] of sections) {
+  if (!list.length) continue;
+  list.sort((a, b) => (a.kolejnosc ?? 99) - (b.kolejnosc ?? 99) || String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+  const s = el('section'), grid = el('div', 'grid');
+  for (const x of list) {
+    const a = el('a'), t = el('div', 'txt'); a.href = x.url;
+    t.append(el('b', '', String(x.nazwa))); if (x.opis) t.append(el('span', '', String(x.opis)));
+    a.append(el('div', 'ico', String(x.ikona || [...String(x.nazwa)][0].toUpperCase())), t); grid.append(a);
+  }
+  s.append(el('h2', '', name), grid); $('main').append(s);
+}
+const items = [...document.querySelectorAll('.grid a')];
+$('msg').textContent = failed ? 'Nie udało się wczytać całej listy. Odśwież stronę.' : items.length ? '' : 'Nic tu jeszcze nie ma.';
+if (!window.isSecureContext && !navigator.getGamepads) { const a = document.createElement('a'); a.href = 'https://' + location.host + '/'; a.textContent = 'Pad nie działa? Otwórz bezpieczny adres: ' + a.href; a.style.color = 'inherit'; $('msg').append(' ', a); }
+
+// Dziennik wejść (tylko do logu serwera): które przyciski i tryby naprawdę zgłasza Edge na Xboksie
+const seen = new Set();
+function log(e) { if (seen.has(e) || seen.size > 60) return; seen.add(e); try { fetch('/log?strona-' + encodeURIComponent(e), { keepalive: true, cache: 'no-store' }).catch(() => {}); } catch { /* nieważne */ } }
+log('start-secure' + window.isSecureContext + '-emu' + ('gamepadInputEmulation' in navigator) + '-' + (performance.getEntriesByType('navigation')[0]?.type ?? '') + '-historia' + history.length);
+const CONSOLE = /Windows/.test(navigator.userAgent) && /Edg\//.test(navigator.userAgent);
+
+// Rzeczy z tego serwera otwierają się w ramce na tej samej stronie: pełny ekran i tryb pada zostają włączone
+let frame = null, navT = 0, moveT = 0;
+const full = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => log('pelny-ekran-ok'), () => log('pelny-ekran-nie')); };
+function open(a) {
+  const u = new URL(a.href);
+  if (u.origin !== location.origin || !/^\/(gry|strony)\//.test(u.pathname)) { location.href = a.href; return; }
+  if (frame) return;
+  full();
+  frame = document.createElement('iframe'); frame.allow = 'gamepad; fullscreen; autoplay'; frame.src = u.href; frame.title = a.textContent;
+  frame.onload = () => frame?.contentWindow.focus();
+  document.body.append(frame); document.body.classList.add('gra');
+}
+// gdyby fokus został na stronie głównej, klawisze i tak trafią do gry
+function relay(e) { e.preventDefault(); try { const w = frame.contentWindow; w.focus(); w.dispatchEvent(new w.KeyboardEvent(e.type, { code: e.code, key: e.key, keyCode: e.keyCode })); } catch { /* ramka się ładuje */ } }
+addEventListener('keyup', (e) => { if (frame) relay(e); });
+function closeFrame() { if (!frame) return; frame.remove(); frame = null; ready = false; document.body.classList.remove('gra'); window.focus(); select(cur); }
+addEventListener('message', (e) => { if (e.origin === location.origin && frame && e.source === frame.contentWindow && e.data === 'wyjscie') closeFrame(); });
+$('main').addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const a = e.target.closest('a'); if (a) { e.preventDefault(); open(a); }
+});
+// tryb kursora: krzyżak = strzałki, A = klik pod kursorem -> otwórz to, co zaznaczone
+addEventListener('click', (e) => { if (e.isTrusted && (navT > moveT || (CONSOLE && !e.target.closest('a'))) && !frame && items[cur] && !items[cur].contains(e.target)) { e.preventDefault(); e.stopPropagation(); open(items[cur]); } }, true);
+addEventListener('pointermove', (e) => { if (!e.movementX && !e.movementY) return; moveT = performance.now(); const i = items.indexOf(e.target.closest?.('a')); if (i >= 0 && i !== cur) select(i); });
+
+// klawiatura i pad
+let cur = 0;
+function select(i) { cur = i; items.forEach((it, k) => it.classList.toggle('sel', k === i)); items[i]?.focus({ preventScroll: true }); }
+if (items.length) select(0);
+$('main').addEventListener('focusin', (e) => { const i = items.indexOf(e.target.closest('a')); if (i >= 0 && i !== cur) select(i); });
+function go(dx, dy) {
+  if (!items.length) return;
+  navT = performance.now();
+  let best = -1;
+  if (dx) best = items[cur + dx] ? cur + dx : -1;
+  else {
+    const c = items[cur].getBoundingClientRect(); let bd = 1e9;
+    items.forEach((it, i) => { const r = it.getBoundingClientRect(), y = (r.top - c.top) * dy, d = y * 3 + Math.abs(r.left - c.left); if (y > 10 && d < bd) { bd = d; best = i; } });
+  }
+  if (best >= 0) { select(best); items[best].scrollIntoView({ block: 'center' }); }
+}
+addEventListener('keydown', (e) => { log('klawisz' + (e.code || e.key) + '-' + e.keyCode); if (frame) { relay(e); return; } const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? { 203: [0, -1], 204: [0, 1], 205: [-1, 0], 206: [1, 0], 211: [0, -1], 212: [0, 1], 213: [1, 0], 214: [-1, 0] }[e.keyCode]; if (e.keyCode === 195) { e.preventDefault(); items[cur]?.click(); return; } if (k) { e.preventDefault(); go(...k); } });
+try { if ('gamepadInputEmulation' in navigator) navigator.gamepadInputEmulation = 'gamepad'; } catch { /* nieobsługiwane */ }
+let last = '', ready = false;
+(function poll() {
+  requestAnimationFrame(poll);
+  if (frame) return;
+  let k = '';
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (!p) continue; log('pad-' + (p.mapping || 'brak')); p.buttons.forEach((q, i) => { if (q.pressed) log('przycisk' + i); }); const b = (i) => p.buttons[i]?.pressed, x = p.axes[0] || 0, y = p.axes[1] || 0;
+    if (b(0)) k = 'a'; else if (b(14) || x < -0.6) k = 'l'; else if (b(15) || x > 0.6) k = 'r'; else if (b(12) || y < -0.6) k = 'u'; else if (b(13) || y > 0.6) k = 'd';
+  }
+  if (k !== last && ready) ({ a: () => items[cur]?.click(), l: () => go(-1, 0), r: () => go(1, 0), u: () => go(0, -1), d: () => go(0, 1) })[k]?.();
+  if (!k) ready = true; // przycisk trzymany z poprzedniej strony niczego nie wybiera
+  last = k;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+// Awarie karty graficznej: utrata kontekstu, blokada 3D, urwany start, powrót z wersji klasycznej, zwalnianie pamięci. node test/awaria.js [1|2]
+import { chromium } from 'playwright'; import assert from 'node:assert'; import { server } from './serve.js';
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const U = `http://127.0.0.1:${server.address().port}/`, part = process.argv[2], b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }), ctx = await b.newContext({ viewport: { width: 480, height: 270 } }), page = await ctx.newPage(); page.setDefaultTimeout(60000);
+await page.addInitScript(() => { globalThis.FAKTURY = 64; let g; Object.defineProperty(window, '__game', { configurable: true, get: () => g, set: (v) => { g = v; v.eng.r.render = () => {}; v.eng.frame = () => {}; } });
+  const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, a) { if (t === 'webgl2' && +sessionStorage.blok > 0) { sessionStorage.blok--; return null; } return o.call(this, t, a); }; });
+const G = (f, a) => page.evaluate(f, a), ready = () => page.waitForFunction(() => window.__game && !document.getElementById('load')), conf = () => G(() => JSON.parse(localStorage['platformowka3d.gpu'])), set = (c) => G((c) => { const v = JSON.stringify({ lvl: 2, rt: false, boot: false, n: 0, at: 0, ...c }); localStorage['platformowka3d.gpu'] = v; document.cookie = 'platformowka3dgpu=' + encodeURIComponent(v) + '; Path=/'; }, c);
+if (part !== '2') {
+  await page.goto(U); await ready(); let c = await conf(); assert.equal(c.lvl, 2, 'start na poziomie Wysoka'); assert.equal(c.boot, true); assert.deepEqual(await G(() => [__game.post.q, __game.post.rt, __game.eng.max]), [2, false, 1080]);
+  const nav = page.waitForNavigation(); await G(() => { sessionStorage.blok = 2; __game.eng.r.getContext().getExtension('WEBGL_lose_context').loseContext(); }); await page.waitForFunction(() => /Dopasowuję/.test(document.getElementById('load')?.textContent)); await nav;
+  await page.waitForFunction(() => /Czekam na grafikę/.test(document.getElementById('load')?.textContent)); console.log('utrata -> komunikat -> jedno przeładowanie -> czekanie OK'); await ready(); c = await conf(); assert.equal(c.lvl, 1, 'poziom niżej po awarii'); assert.deepEqual(await G(() => [__game.post.q, __game.eng.max]), [1, 900]); console.log('po odblokowaniu gra rusza sama, poziom niżej OK');
+}
+if (part !== '1') {
+  await page.goto(U + 'game.json'); await set({ lvl: 2, rt: true, boot: true }); await page.goto(U); await ready(); let c = await conf(); assert.deepEqual([c.lvl, c.rt], [2, false], 'urwany start: najpierw bez raytracingu');
+  await set({ lvl: 0, boot: true }); await G(() => { onpagehide = null; }); await page.goto(U + 'game.json'); await set({ lvl: 0, boot: true }); await page.goto(U); await ready(); assert.equal((await conf()).lvl, -1); assert.equal(await G(() => __game.v), undefined, 'ostatnia deska: klasyczna'); console.log('urwany start obniża poziom, na końcu wersja klasyczna OK');
+  const n = page.waitForNavigation(); await G(() => __game.menu.o.version()); await n; await ready(); assert.equal(await G(() => __game.v), 2, 'z klasycznej można wrócić'); assert.equal((await conf()).lvl, 0);
+  const left = await G(() => { const gl = __game.eng.r.getContext(), t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); const a = gl.isTexture(t); dispatchEvent(new PageTransitionEvent('pagehide')); return [a, gl.isTexture(t), gl.canvas.width]; }); assert.deepEqual(left, [true, false, 1], 'pamięć karty zwolniona przy wyjściu'); console.log('powrót z klasycznej, zwalnianie pamięci OK');
+}
+await b.close(); server.close();

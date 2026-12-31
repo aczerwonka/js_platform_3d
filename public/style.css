@@ -38,3 +38,23 @@ em { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; b
 .foot { font-size: 1.6rem; display: flex; gap: 2.4rem; justify-content: center; align-items: center; } .foot span { display: flex; align-items: center; gap: .6rem; }
 #end.on { background: none; place-items: center end; } #end > div { min-width: 33rem; padding: 1.2rem 2rem 1.8rem; gap: 1.2rem; } #end .st { width: 7rem; height: 7rem; margin: 0 .4rem; } #end .row { display: flex; gap: 1.2rem; justify-content: center; } #end .it { flex: 1; justify-content: center; } #end .it i { width: auto; } #end p { font-size: 2.6rem; }
 #dbg { position: fixed; left: 1vw; bottom: 1vh; font: 600 12px monospace; background: #000a; padding: .4rem .8rem; display: none; z-index: 8; }
+#wybor { position: absolute; left: 0; right: 0; bottom: 20vh; justify-content: center; grid-template-columns: repeat(2, 19rem); gap: 17rem; } #wybor:empty { display: none; } .card small { font-size: 1.25rem; opacity: .85; }
+#stars { padding: 0 22vw; } #stars .st:nth-last-child(n+4):first-child, #stars .st:nth-last-child(n+4):first-child ~ .st { width: 2.6rem; height: 2.6rem; } #hint .who { font-size: 4rem; } #hint > span { white-space: normal; max-width: 46rem; }
+#title:has(#wybor .card) h1 { font-size: 3.4rem; margin-top: 0; } #title:has(#wybor .card) h1 span { font-size: 6.6rem; } #title:has(#wybor .card) .press { bottom: 9vh; font-size: 2.8rem; } #title:has(#wybor .card) #padinfo { bottom: 4vh; }
+#stars .st:nth-last-child(n+12):first-child, #stars .st:nth-last-child(n+12):first-child ~ .st { width: 1.9rem; height: 1.9rem; margin: 0 .1rem; }
+
+#szef { position: absolute; left: 50%; bottom: 5vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .3em; padding: .5em 1.4em; border-radius: 1.2em; background: rgba(15, 20, 40, .55); color: #fff; font-size: 3vh; text-shadow: 0 2px 4px #0008; }
+#toast small { font-size: .5em; }
+#pause .it .sw { margin-left: auto; padding: .1em .7em; border-radius: 1em; background: #8a93a8; color: #fff; }
+#pause .it .sw.y { background: #35b35a; }
+
+/* pad na ekranie dotykowym */
+#vpad { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: none; touch-action: none; font-family: inherit; -webkit-touch-callout: none; } body.vpad #vpad, body.vpad-off #vpad { display: block; } body.vpad { cursor: auto; }
+#vpad > * { position: absolute; display: none; pointer-events: auto; touch-action: none; } body.vpad #vpad > :not(.vo, p) { display: grid; place-items: center; } body.vpad-off #vpad > .vo { display: grid; place-items: center; }
+#vpad b { border-radius: 50%; border: .5vmin solid #ffffffb0; color: #fff; font-size: 8vmin; line-height: 1; opacity: .72; } #vpad b.on { opacity: 1; transform: scale(.93); }
+#vpad .vs { left: max(4vmin, env(safe-area-inset-left)); bottom: max(5vmin, env(safe-area-inset-bottom)); width: 36vmin; height: 36vmin; border-radius: 50%; background: #14284a55; border: .5vmin solid #ffffff80; } #vpad .vs u { width: 16vmin; height: 16vmin; border-radius: 50%; background: #ffffffa0; pointer-events: none; }
+#vpad .va { right: max(5vmin, env(safe-area-inset-right)); bottom: max(6vmin, env(safe-area-inset-bottom)); width: 23vmin; height: 23vmin; background: #2fae45c0; } #vpad .vb { right: calc(max(5vmin, env(safe-area-inset-right)) + 22vmin); bottom: calc(max(6vmin, env(safe-area-inset-bottom)) + 17vmin); width: 17vmin; height: 17vmin; background: #e0392fc0; }
+#vpad .vm, #vpad .vo { right: max(4vmin, env(safe-area-inset-right)); top: 19vmin; width: 12vmin; height: 12vmin; font-size: 6vmin; background: #14284a90; }
+#vpad p { left: 0; right: 0; top: 30vh; text-align: center; font-size: 6vmin; pointer-events: none; text-shadow: 0 .1em .3em #000c; } @media (orientation: portrait) { body.vpad #vpad p { display: block; } }
+/* menu z wieloma pozycjami musi zmieścić się na każdym ekranie 16:9 */
+#pause > .duzo { gap: .3rem; padding: .3rem 2.4rem .5rem; } #pause .duzo h2 { font-size: 2.2rem; } #pause .duzo .it { font-size: 1.85rem; line-height: 1.3; padding: .08rem 1.6rem; border-width: .25rem; border-radius: 1.2rem; } #pause .duzo .it i { font-size: 1.9rem; } #pause .duzo .bar u { height: 1.6rem; } #pause .duzo .foot { font-size: 1.35rem; }

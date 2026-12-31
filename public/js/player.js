@@ -109,7 +109,7 @@ function land(g, p, s, v, inp) {
 }
 
 // upadek -> bańka -> gra; rura; taniec na mecie
-function special(g, p, dt) {
+export function special(g, p, dt) {
   if (p.mode === 'fall') {
     p.y -= 14 * dt;
     if (p.mt > 0.45) {

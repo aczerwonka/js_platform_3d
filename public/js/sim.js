@@ -7,7 +7,7 @@ import { stepPowers, givePower } from './powerups.js';
 
 export class Game {
   constructor(def, { slip = false, flag = -1, unlocked = 9, spawn = null } = {}) {
-    this.def = def; this.L = build(def); this.slip = slip; this.t = 0; this.events = []; this.coins = 0; this.shots = []; this.done = false; this.bossDone = !this.L.boss; this.inp = {};
+    this.def = def; this.L = this.make(def); this.slip = slip; this.t = 0; this.events = []; this.coins = 0; this.shots = []; this.done = false; this.bossDone = !this.L.boss; this.inp = {};
     for (const s of this.L.solids) if (s.type === 'gate' && s.world <= unlocked) s.on = false;
     this.flag = flag; this.L.flags.forEach((f) => { if (f.i <= flag) f.on = true; });
     const f = this.L.flags[flag]; this.p = new Player(spawn || (f ? { x: f.x + 1, y: f.y, z: f.z + 0.5 } : this.L.spawn));
@@ -16,6 +16,7 @@ export class Game {
     for (const s of this.fallers) { s.y1h = s.y1; s.y0h = s.y0; s.ft = 0; s.fv = 0; }
     this.move(0);
   }
+  make(def) { return build(def); } // wersja 2 podstawia tu własny świat
   ev(t, x, y, z, o) { this.events.push({ t, x, y, z, ...o }); }
   addCoin(n) { this.coins += n; this.ev('count', 0, 0, 0, { n }); }
   gift(kind) { if (!(this.p.pow[kind] > 0)) givePower(this, kind); }

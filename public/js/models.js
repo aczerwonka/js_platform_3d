@@ -1,10 +1,11 @@
 // Bohater (lisek Fikuś), wrogowie i przedmioty. Przód modelu patrzy na +z.
 import * as THREE from 'three';
-import { ball, box, cone, cyl, half, ring, star, merge, disc, canvasTex, slab } from './geo.js';
+import { DETAIL, ball, box, cone, cyl, half, ring, star, merge, disc, canvasTex, slab } from './geo.js';
 import { clamp, damp } from './const.js';
 
 const ramp = new THREE.DataTexture(new Uint8Array([150, 215, 255]), 3, 1, THREE.RedFormat); ramp.needsUpdate = true;
-export const toon = (o = {}) => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, ...o });
+export const LOOKS = { make: null }; // wersja 2 podstawia tu materiały fizyczne
+export const toon = (o = {}) => LOOKS.make ? LOOKS.make(o) : new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, ...o });
 export const MAT = { fur: toon(), cloth: toon(), thing: toon(), enemy: toon(), dizzy: toon({ color: 0xb9c4ff }), boss: toon(), pstar: toon() };
 for (const k in MAT) MAT[k].userData.shared = true;
 const mesh = (parts, mat = MAT.thing) => new THREE.Mesh(merge(Array.isArray(parts) ? parts : [parts]), mat);
@@ -20,7 +21,7 @@ export class Hero {
     head.add(mesh([ball(0.44, OR, { sx: 1.1, sy: 0.95, seg: 16, seg2: 12 }), ball(0.2, CR, { x: 0.2, y: -0.12, z: 0.27 }), ball(0.2, CR, { x: -0.2, y: -0.12, z: 0.27 }), ball(0.16, CR, { y: -0.1, z: 0.42, sy: 0.8 }), ball(0.07, 0x22181c, { y: -0.05, z: 0.58, seg: 8 }), ring(0.08, 0.018, 0x5b3423, { y: -0.13, z: 0.565, rz: Math.PI, arc: Math.PI }),
       ball(0.06, 0xff9c8a, { x: 0.34, y: -0.08, z: 0.31, seg: 7 }), ball(0.06, 0xff9c8a, { x: -0.34, y: -0.08, z: 0.31, seg: 7 }), ...[1, -1].flatMap((s) => [ball(0.135, 0xffffff, { x: s * 0.175, y: 0.05, z: 0.385, sy: 1.3, sz: 0.5 }), ball(0.08, 0x1b1b2b, { x: s * 0.16, y: 0.045, z: 0.44, sy: 1.4, sz: 0.5 }), ball(0.032, 0xffffff, { x: s * 0.16 + 0.025, y: 0.095, z: 0.478, seg: 6 })]),
       ...[1, -1].flatMap((s) => [cone(0.19, 0.5, 8, OR, { x: s * 0.37, y: 0.5, rz: -s * 0.4, sz: 0.6 }), cone(0.12, 0.34, 7, CR, { x: s * 0.37, y: 0.47, z: 0.07, rz: -s * 0.4, sz: 0.5 }), cone(0.08, 0.17, 7, DK, { x: s * 0.445, y: 0.685, rz: -s * 0.4, sz: 0.65 })])], MAT.fur));
-    const cap = new THREE.Group(); cap.add(mesh([half(0.47, 0xffffff, { y: 0.17, z: -0.06, sy: 0.72, rx: -0.22, sx: 1.04 }), cyl(0.475, 0.475, 0.08, 18, 0xe8eeff, { y: 0.18, z: -0.06, rx: -0.22, sx: 1.04 }), ball(0.32, 0xffffff, { y: 0.31, z: 0.4, sy: 0.15, sz: 0.75, rx: -0.45 })], MAT.cloth), mesh([star(0.13, 0xffe14d, { y: 0.42, z: 0.33, rx: -0.75, d: 0.03 })], MAT.thing)); head.add(cap);
+    const cap = (this.cap = new THREE.Group()); cap.add(mesh([half(0.47, 0xffffff, { y: 0.17, z: -0.06, sy: 0.72, rx: -0.22, sx: 1.04 }), cyl(0.475, 0.475, 0.08, 18, 0xe8eeff, { y: 0.18, z: -0.06, rx: -0.22, sx: 1.04 }), ball(0.32, 0xffffff, { y: 0.31, z: 0.4, sy: 0.15, sz: 0.75, rx: -0.45 })], MAT.cloth), mesh([star(0.13, 0xffe14d, { y: 0.42, z: 0.33, rx: -0.75, d: 0.03 })], MAT.thing)); head.add(cap);
     this.prop = mesh([cyl(0.03, 0.03, 0.2, 6, 0x8892a8), ball(0.5, 0xffe14d, { x: 0.36, y: 0.1, sx: 0.8, sy: 0.07, sz: 0.2 }), ball(0.5, 0xff5f6d, { x: -0.36, y: 0.1, sx: 0.8, sy: 0.07, sz: 0.2 }), ball(0.07, 0xffffff, { y: 0.12 })]); this.prop.position.y = 0.55; head.add(this.prop);
     this.crown = mesh([cyl(0.2, 0.17, 0.12, 10, 0xffc928), ...[0, 1, 2, 3, 4].map((i) => cone(0.06, 0.16, 5, 0xffd84d, { x: Math.cos(i * 1.257) * 0.17, y: 0.12, z: Math.sin(i * 1.257) * 0.17 }))]); this.crown.position.y = 0.54; head.add(this.crown); this.crown.visible = false;
     this.tail = new THREE.Group(); this.tail.position.set(0, 0.42, -0.26); this.tail.add(mesh([ball(0.21, OR, { y: 0.16, z: -0.26, sy: 1, sz: 1.5, rx: 0.5 }), ball(0.17, CR, { y: 0.32, z: -0.52, sz: 1.3, rx: 0.6 })], MAT.fur)); b.add(this.tail);
@@ -60,7 +61,7 @@ export class Hero {
 }
 
 // ---------- wrogowie ----------
-const geos = {}; const once = (k, f) => { if (!geos[k]) { geos[k] = merge(f()); geos[k].userData.shared = true; } return geos[k]; };
+const geos = {}; const once = (k, f) => { if (!geos[k]) { DETAIL.k = LOOKS.make ? 2.2 : 1; geos[k] = merge(f()); DETAIL.k = 1; geos[k].userData.shared = true; } return geos[k]; };
 const face = (y, z, s = 1) => [ball(0.15 * s, 0xffffff, { x: 0.17 * s, y, z, sy: 1.25, sz: 0.5 }), ball(0.15 * s, 0xffffff, { x: -0.17 * s, y, z, sy: 1.25, sz: 0.5 }), ball(0.075 * s, 0x1b1b2b, { x: 0.15 * s, y, z: z + 0.07 * s, sy: 1.3, sz: 0.5, seg: 8 }), ball(0.075 * s, 0x1b1b2b, { x: -0.15 * s, y, z: z + 0.07 * s, sy: 1.3, sz: 0.5, seg: 8 })];
 const EN = {
   grzyb: () => [cyl(0.34, 0.4, 0.5, 12, 0xffe8cf, { y: 0.42 }), half(0.66, 0x9b5de5, { y: 0.55, sy: 0.85, c2: 0x7a3fc4 }), cyl(0.64, 0.5, 0.1, 14, 0x6a35ad, { y: 0.52 }), ...[[0, 0.98, 0.32], [0.42, 0.8, 0.2], [-0.42, 0.8, 0.2], [0.2, 0.95, -0.35], [-0.25, 0.95, -0.3]].map(([x, y, z]) => ball(0.12, 0xffd7f2, { x, y, z, seg: 7 })), ...face(0.42, 0.33, 0.85), ball(0.05, 0xd8506a, { y: 0.26, z: 0.39, sx: 1.8, seg: 7 })],
@@ -136,6 +137,8 @@ const PIC = {
   lec: (c) => { button(c, 'A', '#35b34a', 72, 110, 42); c.fillStyle = '#ff5f6d'; c.beginPath(); c.arc(180, 130, 36, Math.PI, 0); c.fill(); c.fillStyle = '#ffd23e'; c.beginPath(); c.ellipse(180, 78, 54, 9, 0, 0, 7); c.fill(); c.fillStyle = '#3b4563'; c.fillRect(40, 166, 64, 8); },
   lawa: (c) => { c.fillStyle = '#ff7a36'; c.fillRect(50, 130, 156, 40); c.fillStyle = '#ffd35c'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(80 + i * 48, 138, 12, 0, 7); c.fill(); } arrow(c, 128, 70, 0, 48); },
 };
+const emoji = (e, b) => (c) => { c.font = `96px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000'; c.fillText(e, b ? 176 : 128, 100); if (b) button(c, b, b === 'A' ? '#35b34a' : '#e8413c', 70, 100, 42); };
+Object.assign(PIC, { wspin: (c) => { c.fillStyle = '#58b83c'; c.fillRect(128, 18, 84, 156); c.fillStyle = '#ffe14d'; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(148 + (i % 2) * 42, 36 + i * 18, 9, 0, 7); c.fill(); } arrow(c, 76, 96, 0, 56); }, czapka: emoji('🧢', 'B'), potrojny: emoji('🤸', 'A'), plywaj: emoji('🏊'), przejmij: emoji('🐸', 'B'), zjezdzalnia: emoji('🛷'), wiatr: emoji('🌬️'), armata: emoji('💣'), slisko: emoji('🧊'), klocki: emoji('🔀', 'A'), ksiezyc: emoji('🌙', 'A'), lawagora: emoji('🌋'), gejzer: emoji('⛲'), szef: emoji('👑') });
 export const signTex = (k) => (texs['s' + k] ||= canvasTex(256, 192, (c, w, h) => { c.fillStyle = '#b5793f'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff6df'; c.beginPath(); c.roundRect(10, 10, w - 20, h - 20, 18); c.fill(); PIC[k](c); }));
 export const signUrl = (k) => signTex(k).image.toDataURL();
 export function signMesh(k) { const g = new THREE.Group(); g.add(new THREE.Mesh(once('signp', () => [cyl(0.09, 0.11, 1.1, 7, 0x9a6234, { y: 0.5 }), box(2.2, 1.66, 0.12, 0x9a6234, { y: 1.75, z: -0.05 })]), MAT.thing)); const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.57), new THREE.MeshBasicMaterial({ map: signTex(k) })); m.position.set(0, 1.75, 0.03); g.add(m); g.rotation.x = -0.12; return g; }

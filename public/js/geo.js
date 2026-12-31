@@ -18,12 +18,14 @@ export function paint(g, color, t = {}) {
   if (!t.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(UV0), 2));
   return g.applyMatrix4(M.compose(V.set(x, y, z), Q.setFromEuler(EU.set(rx, ry, rz)), S.set(sx, sy, sz)));
 }
+export const DETAIL = { k: 1 }; // gęstość siatki kul i stożków; wersja 2 podnosi ją dla postaci
+const sg = (n) => Math.round(n * DETAIL.k);
 export const box = (w, h, d, c, t) => paint(new THREE.BoxGeometry(w, h, d), c, t);
 export const cyl = (a, b, h, seg, c, t) => paint(new THREE.CylinderGeometry(a, b, h, seg), c, t);
-export const ball = (r, c, t = {}) => paint(new THREE.SphereGeometry(r, t.seg || 12, t.seg2 || 9), c, t);
-export const half = (r, c, t) => paint(new THREE.SphereGeometry(r, 14, 6, 0, 6.2832, 0, Math.PI / 2), c, t);
+export const ball = (r, c, t = {}) => paint(new THREE.SphereGeometry(r, sg(t.seg || 12), sg(t.seg2 || 9)), c, t);
+export const half = (r, c, t) => paint(new THREE.SphereGeometry(r, sg(14), sg(6), 0, 6.2832, 0, Math.PI / 2), c, t);
 export const cone = (r, h, seg, c, t) => paint(new THREE.ConeGeometry(r, h, seg), c, t);
-export const ring = (r, w, c, t = {}) => paint(new THREE.TorusGeometry(r, w, 7, 18, t.arc || 6.2832), c, t);
+export const ring = (r, w, c, t = {}) => paint(new THREE.TorusGeometry(r, w, sg(7), sg(18), t.arc || 6.2832), c, t);
 export const rock = (r, c, t) => paint(new THREE.IcosahedronGeometry(r, 0), c, t);
 export const disc = (r, c, t = {}) => paint(new THREE.CircleGeometry(r, 18), c, { rx: -Math.PI / 2, ...t });
 export function star(r, c, t = {}) {
@@ -57,7 +59,9 @@ export function merge(list, baked = false) {
   const r = new THREE.BufferGeometry(); for (const k in A) r.setAttribute(k, new THREE.BufferAttribute(A[k], k === 'uv' ? 2 : 3)); r.setIndex(new THREE.BufferAttribute(I, 1));
   return baked ? bake(r) : r;
 }
+export const BAKE = { on: true }; // wersja 2 liczy światło na żywo
 export function bake(g) {
+  if (!BAKE.on) return g;
   const n = g.attributes.normal.array, c = g.attributes.color.array;
   for (let i = 0; i < n.length; i += 3) {
     const d = Math.max(0, n[i] * SUN.x + n[i + 1] * SUN.y + n[i + 2] * SUN.z), h = n[i + 1] * 0.5 + 0.5, k = 0.42 + h * 0.2 + d * 0.48, w = 1 - d; // cień lekko niebieski

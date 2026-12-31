@@ -1,0 +1,31 @@
+// Cukrowe Miasteczko: tort-wieżowiec, koło młyńskie, karuzela, galaretki i jezioro lemoniady.
+const G = Math.PI / 2, LUK = (a, c) => ({ style: 'tort', c: [a, c] }), CIA = { style: 'gladka', c: [0xe0a865, 0xb5763a] };
+export default { id: 'cukier', name: 'Cukrowe Miasteczko', theme: 'cukier', size: 76, base: 2, water: 0, liquid: 'lemoniada', limit: 72, seed: 41, build(b) {
+  b.noise(0.4).hill(-50, -44, 20, 7).hill(54, 42, 18, 5).flat(0, 44, 14, 12, 2, 7).flat(0, -28, 20, 0, 2, 7).flat(44, -14, 13, 0, 2, 6).flat(-42, 12, 13, 0, 2, 6).river([[24, 22], [24.1, 22]], 15, -2.6).river([[24, 22], [50, 14], [80, 12]], 6, -2.4).river([[-24, -14], [-50, -14], [-80, -18]], 7, -2.4).land(66, -4, 9);
+  const P = 0xfff6e0; b.road([[0, 60], [0, 0], [0, -10]], 2.4, P).road([[0, 30], [-22, 22], [-32, 16]], 1.7, P).road([[0, -2], [20, -4], [34, -10]], 1.7, P).spot(-42, 12, 12, P).spot(44, -14, 12, P);
+  // tort: piętra z polewą, laski cukrowe, galaretki i świeczka
+  const z0 = -28, T = [[15, 5, 0xffb4d8, 0xfff0d8], [11, 5, 0xfff6e8, 0x8a5134], [7, 5, 0xc8f0a8, 0xfff0d8], [3.6, 4, 0xffe14d, 0xff8fb8]]; let y = 2; const Y = []; for (const [i, [r, h, a, c]] of T.entries()) { b.cyl(0, z0, r, h, { y: i ? y : 0, ...LUK(a, c), ...(i ? {} : { y1: 7 }) }); y = i ? y + h : 7; Y.push(y); }
+  b.ramp(-13, -8, 2, -9.5, z0 + 13, 7, 4, { solid: true, style: 'schody', c: [0xfff1d6, 0xd9a066] }); b.vine(0, z0 + 15, 0, 5, 2, Y[0]); b.pole(9.2, z0 + 9.2, 6.4, { y: Y[0], style: 'laska' }); b.vine(-11, z0, -G, 4, Y[0], Y[1]); b.tramp(-5, z0 + 12.4, { boost: 21, r: 1 }); b.pole(-5.6, z0 + 7, 7, { y: Y[1], style: 'laska' }); b.vine(7, z0, G, 3, Y[1], Y[2]); b.vine(0, z0 + 3.6, 0, 2.6, Y[2], Y[3]); b.pole(0, z0, 3, { y: Y[3], style: 'laska', r: 0.4 }); b.disc(0, z0, 1.4, Y[3] + 3, { thin: true, style: 'gladka', c: [0xffd23e, 0xffa030], th: 0.3 });
+  // koło młyńskie
+  const fy = 12.5; for (let i = 0; i < 8; i++) b.move(44, -14, 3.4, 3, fy, { k: 'wheel', R: 9.6, per: 26, ph: i * G / 2 }, { style: 'gondola', th: 0.5 }); b.deco('kolo', 44, -16.2, { y: fy, k: 9.6 }); b.slab(44, -14, 5, 3.4, 2.6, { style: 'deska' }); b.disc(44, -23, 3.4, fy + 9.5, { ...LUK(0xffb4d8, 0xfff0d8), th: 1.6 }); b.slab(44, -18.6, 2, 4, fy + 9.2, CIA);
+  // karuzela: obracająca się tarcza, a nad nią krążące talerze
+  b.move(-42, 12, 0, 0, 2.7, { k: 'spin', per: 18 }, { r: 8, style: 'karuzela', th: 0.8 }); b.pole(-42, 12, 13, { r: 0.6, style: 'laska', y: 2 }); for (let i = 0; i < 3; i++) b.move(-42, 12, 0, 0, 5.4 + i * 2.6, { k: 'orbit', R: 5.4, per: 13 - i * 2, ph: i * 2.1 }, { r: 1.9, style: 'gladka', c: [[0xff8fb8, 0x8fe0ff, 0xffe14d][i], 0xffffff] }); b.disc(-42, 12, 3, 13.6, { ...LUK(0xffb4d8, 0xffffff), th: 0.8 });
+  // ciastka na lemoniadzie
+  for (const [i, [x, z]] of [[14, 30], [19, 26], [24, 22], [29.5, 19], [28, 27]].entries()) b.fall(x, z, 3.4, 3.4, 0.9 + i * 0.5, { r1: 1 }); b.cyl(24, 32, 2.4, 5.6, { y: -2.6, ...LUK(0xc8f0a8, 0x8a5134) });
+  // schody z galaretek na czekoladową górę
+  b.box(-46, -40, 18, 14, 3.5, { style: 'tort', c: [0x9a5a38, 0x6f3d24], yaw: 0.3 }); b.box(-50, -46, 10, 9, 8.5, { style: 'tort', c: [0xfff6e8, 0x8a5134], yaw: 0.3, climb: [0], cw: 4 }); b.tramp(-34, -28, { r: 1.6 }); b.slab(-37, -31.5, 4, 3, b.top(-46, -40) - 3.4, CIA); b.arch(-24, -4, 2, -24, -24, 2.3, 1.6, 3, 7, { c: [0xffffff, 0xffb4d8] });
+  // wieżyczki z pianek (odbicia od ścian) i półka żabki
+  b.box(50, 30, 3, 9, 10, { style: 'tort', c: [0xffffff, 0xffc4dc] }); b.box(55.2, 30, 3, 9, 13, { style: 'tort', c: [0xffffff, 0xbfe8ff], climb: [1] }); b.cyl(-20, 46, 2.8, 7.2, LUK(0xc8f0a8, 0xff8fb8));
+  b.house(-13, 40, G, 7, 8, 4, 0xff6f9e, { wall: [0xe0a865, 0xd99a56] }); b.house(14, 46, -G, 7, 8, 4, 0x7be07b, { wall: [0xe0a865, 0xd99a56] }); b.house(-12, 24, 1.3, 6, 6, 3.4, 0xffd23e, { wall: [0xe0a865, 0xd99a56] });
+  const B = 400, U = 40; b.disc(B, 0, 5.5, U, { style: 'ziemia', th: 3 }); b.tramp(B, -9, { y: U - 0.6, r: 1.6 }); b.tramp(B + 1.5, -16, { y: U + 2, r: 1.6 }); b.tramp(B - 1.5, -23.5, { y: U + 4.5, r: 1.6 }); b.disc(B, -32, 5, U + 8, { ...LUK(0xffb4d8, 0xfff0d8), th: 2 }); b.pole(B, -39.5, 8, { y: U + 6, style: 'laska', r: 0.45 }); b.disc(B, -46, 3.6, U + 12, { ...LUK(0xc8f0a8, 0xfff0d8), th: 2 });
+  b.pipe(B, 3.2, 'A', Math.PI); b.pipe(20, -46, 'A', 0);
+  b.forest(-34, 44, 18, 14, ['lolly', 'cane']).forest(30, 50, 14, 9, ['lolly']).forest(40, -44, 18, 14, ['lolly', 'cane']).forest(-10, -56, 12, 7, ['cane', 'lolly']).forest(-58, -4, 12, 6, ['lolly']).forest(-50, 34, 14, 8, ['cane']).forest(58, -30, 10, 5, ['lolly']);
+  b.star('Świeczka na torcie', 0, z0); b.star('Nad kołem młyńskim', 44, -23); b.star('Czubek karuzeli', -42, 12); b.star('Ciastka na lemoniadzie', 24, 32); b.star('Czekoladowa góra', -50, -46); b.star('Piankowa szczelina', 50, 30); b.star('Miętowa żabka', -20, 46, undefined, { need: 'zaba' }); b.star('Galaretkowe chmury', B, -46);
+  b.shards('Cukrowe dachy', [[-13, 40], [14, 46], [-12, 24], [9.2, z0 + 9.2, Y[0] + 7.6], [0, 6, 5]], 0, 14);
+  b.gang('Łakomczuchy', [b.enemy('grzyb', 30, -44, 2), b.enemy('grzyb', 38, -40, 2, 0), b.enemy('kulka', 34, -36, 3)], 34, -41);
+  b.line(0, 56, 0, 36, 7).line(0, 22, 0, -8, 9).ring(0, z0, 13, 14).ring(0, z0, 9, 10).ring(0, z0, 5.4, 8).ring(-42, 12, 6, 10).ring(44, -14, 5, 8).line(-24, -5, -24, -23, 6).ring(24, 22, 6.5, 10, 0.7).ring(-46, -40, 3, 6);
+  b.block(-4, 48, 'coins').block(4, 48, 'grow').block(-5, 6, 'coins').block(5, 6, 'fire').block(34, -2, 'magnet').block(-32, 24, 'coins').power(-10, z0 - 4, 'star').power(50, 22, 'wings');
+  b.enemy('zaba', -26, 36, 2); b.enemy('zaba', -14, 50, 2); b.enemy('grzyb', 5, 18, 2); b.enemy('kulka', 0, -5, 4); b.enemy('grzyb', -30, -30, 2); b.enemy('zaba', 36, -22, 2); b.enemy('pszczola', -28, 4, 2); b.enemy('grzyb', 3, z0 + 12, 1.8);
+  b.sign(-4, 52, 'potrojny').sign(5, -10, 'wspin').sign(-26, 42, 'przejmij'); b.npc(5, 34, 'krolik', 'Tort ma cztery piętra. Na górze świeczka!').npc(36, -6, 'kotek', 'Wsiadaj na koło młyńskie!', -0.4).npc(-32, 20, 'mis', 'Z karuzeli wskocz na talerze!', 0.6).npc(46, 38, 'krolik', 'Odbijaj się od ścian, raz lewa, raz prawa!', 0.3);
+  b.flag(4, 0).flag(-30, 14).flag(34, -8).flag(4, z0 + 9, Y[1]); b.balloon(-9, 54); b.start(0, 56); b.deco('beczki', 10, 34).deco('latarnia', -4, 28).deco('latarnia', 4, 28).deco('wozek', 6, 40, { yaw: 0.5 });
+} };
