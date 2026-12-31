@@ -9,6 +9,7 @@ Platformówka 3D dla dzieci (4-8 lat). Przeglądarka + pad Xbox, zero backendu, 
 - `node test/v2.js laka w1` – jedna część (`swiat`, `pokoj`, `w1`, `w2`, `szef`); `node test/v2-plaszczyzny.js` – szuka migoczących płaszczyzn; `node test/v2-zywioly.js` – żywioły
 - serwerek z Apache: raz `sudo serwer/instaluj.sh`, potem po każdej zmianie `serwer/wgraj.sh`; inna gra: `serwer/wgraj.sh katalog nazwa`; sprawdzenie: `ADRES=http://192.168.1.84/ node test/portal.js`
 - `./deploy.sh` – wgranie na Pi (`DRY=1 ./deploy.sh` tylko pokazuje, co by poszło)
+- `node test/wydajnosc.js laka` – koszt klatki na telefonie (karta graficzna, procesor, liczba rysowań); z `WZOR=katalog innej wersji` mierzy obie na przemian i porównuje obraz piksel w piksel, więc widać, czy optymalizacja nic nie zepsuła
 - `?debug=1` – licznik FPS i skróty: `[` `]` poziomy, `0` mapa, `P` moc, `G` meta, `U` odblokuj wszystko; `?debug=1&level=3-2` od razu poziom
 
 ## Dwie wersje
@@ -18,6 +19,7 @@ Każda kraina ma swój żywioł i dwie długie wyprawy (`v2/krainy/wyprawy.js`, 
 Szefowie (`v2/bossy.js` – ataki, `v2/bossview.js` – modele): rura z koroną prowadzi na arenę, po serii ataków szef się męczy i wtedy 4 razy trzeba skoczyć mu na głowę albo trafić go czapką. `node test/v2-bossy.js` – bot pokonuje wszystkich.
 Obraz nowej wersji (`v2/gfx/`): `faktury.js` – 13 faktur (barwa, wysokość, szorstkość, zagłębienia) malowanych przy starcie przez kartę graficzną, `materialy.js` – światło fizyczne, relief z przesunięciem, kałuże, miękkie cienie PCSS, cienie chmur, światło z promieni wpięte w materiały, mgła, wiatr w liściach, `niebo.js` – pogoda krain, chmury, woda z odbiciem, lawa, `rosliny.js` – drzewa, `trawnik.js` – trawa z osobnych źdźbeł, `rzezba.js` i `fikus.js` – gładki model Fikusia, `post.js` – HDR, cienie w kątach i stykowe, wygładzanie w czasie (TAA), poświata. Gdy brakuje klatek, najpierw znikają efekty (jakość 2 → 1 → 0), potem spada rozdzielczość. `Q=1 node test/zrzut.js plaza:szef lod:3` robi zrzuty miejsc w wybranej jakości.
 `promienie.js` – programowy raytracing: świat wokół bohatera jako siatka kostek 0,75 m, w której shader śledzi promienie (światło odbite, blask lawy, odbicia), wygładzane między klatkami; `czasteczki.js` – cząsteczki, po każdej zmianie warto zrobić też `RUCH=1 node test/zrzut.js laka:start` (smugi w ruchu). Pauza → ✨ Grafika wyłącza raytracing, smugi światła i cząsteczki. Raytracing sam się wyłącza, gdy brakuje klatek, chyba że gracz włączy go ponownie ręcznie.
+Oszczędzanie karty graficznej: świat rysuje najpierw samą głębię (`depthMaterial`), więc każdy piksel cieniuje się raz; prześwit przed bohaterem to osobny wariant shadera włączany tylko w razie potrzeby (`see` w `view.js`); niebo rysuje się po świecie; rośliny i trawnik są w kawałkach znikających poza kadrem; na telefonie najwyżej ok. 60–90 klatek na sekundę.
 `v2/build.js` – klocki do budowy krain, `v2/player.js` – ruch, `v2/world.js` – zasady, `v2/view.js` + `styles.js` + `props.js` – obraz. Debug: `?debug=1&kraina=plaza`.
 
 ## Budowa

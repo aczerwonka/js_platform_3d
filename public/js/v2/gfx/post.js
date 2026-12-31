@@ -35,14 +35,14 @@ export class Post {
   async warm(view, cam, compile) {
     const r = this.r, c = r.domElement, H = this.q > 1, old = r.getRenderTarget(); this.size(c.width, c.height);
     const go = async (s, k, to) => { r.setRenderTarget(to); const p = compile(s, k); r.setRenderTarget(old); await p; };
-    await go(view.scene, cam, this.main); if (view.fxScene) await go(view.fxScene, cam, this.main);
+    view.see(true); await go(view.scene, cam, this.main); view.see(false); await go(view.scene, cam, this.main); if (view.fxScene) await go(view.fxScene, cam, this.main);
     for (const m of [...(this.q > 0 ? [this.down, this.up] : []), ...(H ? [this.ao, this.vol, this.comp, this.taa, this.copy, this.rays.mixL] : []), ...(H && this.rt ? [this.rays.gi, this.rays.blur, this.rays.re] : [])]) { this.quad.material = m; await go(this.scene, this.cam, this.main); }
     this.quad.material = this.fin; await go(this.scene, this.cam, null);
   }
   size(w, h) {
     if (this.w === w && this.h === h && this.qs === this.q) return; this.free(); this.w = w; this.h = h; this.qs = this.q; const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, T = (a, b, e) => new THREE.WebGLRenderTarget(a, b, { ...o, depthBuffer: false, ...e }), H = this.q > 1;
-    this.main = T(w, h, { depthBuffer: true, samples: this.q === 1 ? 4 : 0 }); if (H) { this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.aoT = T(w >> 1, h >> 1); this.voT = T(w >> 1, h >> 1); this.L = T(w >> 1, h >> 1, { count: 2 }); this.cT = T(w, h); this.hT = [T(w, h), T(w, h)]; this.fT = T(w, h); }
-    this.mips = []; for (let i = 1; i <= 6 && this.q > 0; i++) this.mips.push(T(Math.max(4, w >> i), Math.max(4, h >> i)));
+    this.main = T(w, h, { depthBuffer: true, samples: this.q === 1 ? 4 : 0, resolveDepthBuffer: H }); if (H) { this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.aoT = T(w >> 1, h >> 1); this.voT = T(w >> 1, h >> 1); this.L = T(w >> 1, h >> 1, { count: 2 }); this.cT = T(w, h); this.hT = [T(w, h), T(w, h)]; this.fT = T(w, h); }
+    this.mips = []; for (let i = 1; i <= 6 && this.q > 0; i++) this.mips.push(T(Math.max(4, w >> i), Math.max(4, h >> i), this.r.extensions.has('EXT_color_buffer_float') ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : {})); // poświata nie potrzebuje przezroczystości: o połowę mniej pamięci do przepchnięcia
   }
   free() { this.main?.depthTexture?.dispose(); for (const t of [this.main, this.aoT, this.voT, this.L, this.cT, this.fT, ...(this.hT || []), ...(this.mips || [])]) t?.dispose(); this.main = this.aoT = this.voT = this.L = this.cT = this.fT = this.hT = this.mips = null; this.rays.free(); this.fresh = true; this.w = 0; GI.gOn.value = 0; GI.gL.value = GI.gZ.value = null; }
   pass(m, to, u) { for (const k in u) { const x = m.uniforms[k]; if (x.value?.isVector2) u[k].isVector2 ? x.value.copy(u[k]) : x.value.set(...u[k]); else x.value = u[k]; } this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
@@ -50,7 +50,8 @@ export class Post {
     const r = this.r, c = r.domElement; this.size(c.width, c.height); this.frame++; const H = this.q > 1, F = this.frame % 16, w = this.w, h = this.h, px = [1 / w, 1 / h]; if (view !== this.view) { this.view = view; this.fresh = true; } view.quality?.(this.q); view.px = h / 2; cam.updateMatrixWorld(); if (this.fresh) GI.gOn.value = 0;
     if (H && view.water) view.water.reflect(r, view.scene, cam, w >> 1, h >> 1, view.noMirror()); else if (view.water) view.water.u.refl.value = 0;
     const PV = M4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), pe = cam.projectionMatrix.elements, e8 = pe[8], e9 = pe[9]; GI.gFr.value = H ? F : 0; if (H) { pe[8] += (halton(this.frame % 8 + 1, 2) - 0.5) * 2 / w; pe[9] += (halton(this.frame % 8 + 1, 3) - 0.5) * 2 / h; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
-    r.setRenderTarget(this.main); r.clear(); r.render(view.scene, cam); r.autoClear = false; const fx = view.fx, fu = fx?.u; let last = this.main;
+    if (view.fx?.root && view.fxScene) { const to = H ? view.fxScene : view.scene; if (view.fx.root.parent !== to) to.add(view.fx.root); } // bez toru odroczonego cząsteczki rysują się razem ze światem: telefon nie musi drugi raz wczytywać i składać całego obrazu
+    r.setRenderTarget(this.main); r.render(view.scene, cam); r.autoClear = false; const fx = view.fx, fu = fx?.u; let last = this.main;
     if (H) {
       const d = this.main.depthTexture, I = cam.projectionMatrixInverse, W = cam.matrixWorld, sh = view.sun?.shadow, R = this.rt && view.vox, V = this.shafts && sh?.map?.depthTexture, p = view.g.p;
       this.pass(this.ao, this.aoT, { d, P: cam.projectionMatrix, I, px: [2 / w, 2 / h], sv: V3().copy(SUN).transformDirection(cam.matrixWorldInverse), fr: F });
@@ -60,7 +61,7 @@ export class Post {
       this.pass(this.comp, this.cT, { t: this.main.texture, d, I, hasR: R ? 1 : 0, rf: R ? this.rays.R.texture : null, hasV: V ? 1 : 0, vo: V ? this.voT.texture : null, sv: view.shaft || this.comp.uniforms.sv.value, px: [2 / w, 2 / h] });
       const old = this.hT[this.k], now = this.hT[(this.k ^= 1)], hd = V3().subVectors(p, this.hp); this.hp.copy(p); if (hd.length() > 3) hd.set(0, 0, 0); this.pass(this.taa, now, { t: this.cT.texture, h: old.texture, d, I, W, PV: this.pv, px, first: this.fresh ? 1 : 0, hp: V3().copy(p), hd }); this.fresh = false; this.pass(this.copy, this.fT, { t: now.texture }); last = this.fT; if (fu) { fu.dep.value = d; fu.so.value = 1; fu.res.value.set(w, h); fu.zn.value.set(cam.near, cam.far); }
     } else { GI.gOn.value = 0; if (fu) { fu.so.value = 0; fu.dep.value = null; } }
-    pe[8] = e8; pe[9] = e9; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); this.pv.copy(PV); if (view.fxScene) { r.setRenderTarget(last); r.render(view.fxScene, cam); }
+    pe[8] = e8; pe[9] = e9; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); this.pv.copy(PV); if (H && view.fxScene) { r.setRenderTarget(last); r.render(view.fxScene, cam); }
     if (this.q > 0) { let s = last; this.mips.forEach((m, i) => { this.pass(this.down, m, { t: s.texture, px: [0.5 / s.width, 0.5 / s.height], th: i ? 0 : 1.1 }); s = m; }); for (let i = this.mips.length - 1; i > 0; i--) { const a = this.mips[i]; this.pass(this.up, this.mips[i - 1], { t: a.texture, px: [1 / a.width, 1 / a.height], k: 1 }); } }
     this.pass(this.fin, null, { t: last.texture, b: this.mips[0]?.texture || null, ex: view.look?.exp ?? 1, hasB: this.q > 0 ? 1 : 0, px, sh: H ? 0.75 : 0.5, sat: view.look?.sat ?? 1.12, tm: view.t || 0, heat: H && view.look?.heat || 0 }); r.autoClear = true;
   }

@@ -1,5 +1,6 @@
 // Renderer i dynamiczna rozdzielczość: start 1080p, w dół do 720p, w górę gdy jest zapas. devicePixelRatio tylko jako górna granica.
 import * as THREE from 'three';
+import { touch } from './input.js';
 const LEVELS = [720, 810, 900, 1080, 1260, 1440, 1800, 2160];
 export class Engine {
   constructor(canvas, startH = 1080, aa = true, context) {
@@ -13,6 +14,8 @@ export class Engine {
     const w = innerWidth || 1280, h = innerHeight || 720, phys = h * (devicePixelRatio || 1), H = Math.min(this.height, Math.max(phys, 360)); this.phys = phys;
     this.r.setPixelRatio(1); this.r.setSize(Math.round(H * w / h), Math.round(H), false); for (const c of this.cams) { c.aspect = w / h; c.updateProjectionMatrix(); }
   }
+  // ekrany 120 i 144 Hz: na telefonie co druga klatka to grzanie bez pożytku, więc rysujemy najwyżej ok. 60-90 na sekundę
+  early(now) { if (!touch) return false; if (now - (this.t0 ?? -99) < 10) return true; this.t0 = now; return false; }
   limit(h) { this.max = h; if (this.height > h) this.set(this.i); }
   set(i) { i = Math.max(0, Math.min(LEVELS.length - 1, i)); while (i && LEVELS[i] > this.max) i--; if (i === this.i) return; this.i = i; this.resize(); this.onchange?.(this.height); }
   // próbki po 90 klatek; 'bad' = klatki dłuższe niż ok. 18.5 ms

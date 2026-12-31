@@ -35,7 +35,7 @@ for (const l of LANDS) l.sub = () => (open(l) ? `⭐ ${count(l.def.id)} / ${l.si
 
 function load(l, fresh = false) {
   const old = view, id = l.def.id; land = l; g = new World(l.def, { flag: fresh ? -1 : prog.cp[id] ?? -1 }); g.L.stars.forEach((s) => { s.got = has(id, s.i); });
-  view = new WorldView(g, { hero, gfx: save.aa ? 1 : 0.6 }); hero.crown.visible = prog.crown; hero.ang = Math.PI; cam.snap(g.p, g.L.spawnYaw || 0); cam.update(g, 0.001); view.fx.on = prog.pyl; view.update(0.016, cam.cam); if (post.rt && post.q > 1) view.vox.update(g.p, true); if (old) { eng.r.setRenderTarget(post.main || null); eng.r.compile(view.scene, cam.cam); eng.r.setRenderTarget(null); old.dispose(); }
+  view = new WorldView(g, { hero, gfx: save.aa ? 1 : 0.6 }); hero.crown.visible = prog.crown; hero.ang = Math.PI; cam.snap(g.p, g.L.spawnYaw || 0); cam.update(g, 0.001); view.fx.on = prog.pyl; view.update(0.016, cam.cam); if (post.rt && post.q > 1) view.vox.update(g.p, true); if (old) { eng.r.setRenderTarget(post.main || null); for (const on of [true, false]) { view.see(on); eng.r.compile(view.scene, cam.cam); } eng.r.setRenderTarget(null); old.dispose(); }
   snd.setTune(l.def.theme); S.combo = 0; stick = true;
 }
 function go(fn) { if (busy) return; busy = true; $('fade').classList.add('on'); setTimeout(() => { try { fn(); } finally { post.render(view, cam.cam); setTimeout(() => { $('fade').classList.remove('on'); busy = false; }, 60); } }, 300); }
@@ -131,7 +131,7 @@ function update(dt) {
 $('wybor').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c || mode !== 'title' || dead) return; pick = [...$('wybor').children].indexOf(c); drawTitle(); vpad.hit.a = true; }); // dotknięcie karty wybiera wersję i zaczyna
 let last = 0, step = 1 / 60, errs = 0, dbgT = 0, worst = 0, cost = 0;
 function loop(now) {
-  if (dead || failed()) return; requestAnimationFrame(loop);
+  if (dead || failed()) return; requestAnimationFrame(loop); if (eng.early(now)) return;
   const raw = (now - last) / 1000; last = now; if (!(raw > 0)) return;
   step = Math.abs(raw - step) > 0.012 ? Math.min(raw, 0.05) : step + (raw - step) * 0.15; const t0 = performance.now();
   try { update(step); if (dead) return; post.render(view, cam.cam); } catch (e) { if (errs++ < 5) console.error(e); if (errs > 200) fail('bledy'); return; }

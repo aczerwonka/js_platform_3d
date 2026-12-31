@@ -113,7 +113,7 @@ function update(dt) {
 
 let last = 0, step = 1 / 60, errs = 0, dbgT = 0, worst = 0, cost = 0;
 function loop(now) {
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop); if (eng.early(now)) return;
   const raw = (now - last) / 1000; last = now; if (!(raw > 0)) return;
   step = Math.abs(raw - step) > 0.012 ? Math.min(raw, 0.05) : step + (raw - step) * 0.15; // wygładzony krok = równy ruch
   const t0 = performance.now();

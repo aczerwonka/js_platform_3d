@@ -27,7 +27,7 @@ vec4 giAt(vec3 w){ giC=1.; if(gOn<.5) return vec4(0.,0.,0.,1.); vec4 q=gPV*vec4(
 #endif`.replaceAll('SUNV', `vec3(${SUN.x.toFixed(5)},${SUN.y.toFixed(5)},${SUN.z.toFixed(5)})`);
 const swap = (k, a, b) => { if (!C[k].includes(a)) throw new Error('three.js: brak miejsca w ' + k); C[k] = C[k].replace(a, b); };
 swap('lights_fragment_begin', 'IncidentLight directLight;', 'IncidentLight directLight;\n#if defined(FOG_EXP2) && defined(STANDARD)\nvec4 giV=giAt(vFogW); float giS=giC*cloudSh(vFogW);\n#endif\n');
-swap('lights_fragment_begin', 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '#if defined(FOG_EXP2) && defined(STANDARD)\ndirectLight.color*=giS;\n#endif\ndirectLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap');
+swap('lights_fragment_begin', 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '#if defined(FOG_EXP2) && defined(STANDARD)\ndirectLight.color*=giS;\n#endif\ndirectLight.color *= ( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( directionalShadowMap');
 C.lights_fragment_maps += `\n#if defined(FOG_EXP2) && defined(STANDARD) && defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
 iblIrradiance=iblIrradiance*giV.a+giV.rgb*3.14159; { float so=clamp(pow(saturate(dot(geometryNormal,geometryViewDir))+giV.a,exp2(-16.*material.roughness-1.))-1.+giV.a,0.,1.); radiance=radiance*so+giV.rgb*material.roughness; }\n#endif`;
 // miękkie cienie (PCSS): im dalej od rzucającego przedmiotu, tym łagodniejsza krawędź
@@ -43,11 +43,15 @@ swap('shadowmap_pars_fragment', `float depth = texture2D( shadowMap, shadowCoord
 #endif
   float depth = texture2D( shadowMap, shadowCoord.xy ).r;`);
 C.shadowmap_pars_fragment = '#ifdef FOG_EXP2\nuniform float gShF;\n#endif\n' + C.shadowmap_pars_fragment; GI.gShF = GI.gFr;
-const VEIL = `if(uV>.03){ vec3 a=uP-uC; float L=length(a); a/=L; vec3 q=vWp-uC; float t=dot(q,a); if(vWp.y>uP.y-.5&&t<L-1.1){ float r=uV*min(2.3,.35+(L-t)*.42), k=smoothstep(r*.72,r,length(q-a*t)); vec2 f=mod(floor(gl_FragCoord.xy),4.); float b=mod(f.x*2.+f.y*3.+mod(f.x*f.y,2.)*5.,8.)/8.+.06; if(k<b) discard; } }`;
+// Prześwit wycina piksele, a samo 'discard' w shaderze odbiera karcie wczesny test głębi. Dlatego krainy włączają go (ZASLONA) tylko wtedy, gdy coś naprawdę zasłania bohatera.
+const VEIL = `\n#ifdef ZASLONA\nif(uV>.03){ vec3 a=uP-uC; float L=length(a); a/=L; vec3 q=vWp-uC; float t=dot(q,a); if(vWp.y>uP.y-.5&&t<L-1.1){ float r=uV*min(2.3,.35+(L-t)*.42), k=smoothstep(r*.72,r,length(q-a*t)); vec2 f=mod(floor(gl_FragCoord.xy),4.); float b=mod(f.x*2.+f.y*3.+mod(f.x*f.y,2.)*5.,8.)/8.+.06; if(k<b) discard; } }\n#endif\n`;
+export function veiled(m, on) { if (!!m.defines.ZASLONA === on) return; if (on) m.defines.ZASLONA = 1; else delete m.defines.ZASLONA; m.needsUpdate = true; }
+// sama głębia: rysowana przed światem, dzięki niej każdy piksel świata jest cieniowany tylko raz
+export function depthMaterial() { const m = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false }); m.onBeforeCompile = (s) => { s.vertexShader = 'invariant gl_Position;\n' + s.vertexShader; }; m.customProgramCacheKey = () => 'glebia'; return m; }
 export function worldMaterial(o = {}, one = null) { // one = { layer, scale }: jedna faktura w układzie modelu (postacie, przedmioty)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }), arr = (v) => `float[13](${v.map((x) => x.toFixed(4)).join(',')})`;
-  m.onBeforeCompile = (s, r) => {
-    const T = getTextures(); Object.assign(s.uniforms, see, GI, { uT: { value: T.a }, uN: { value: T.b }, uW: wet, uPud: puddle, uTi: wind }); s.vertexShader = 'varying vec2 vL;varying vec3 vWp,vTp,vTn,vTv;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+  m.defines.ZASLONA = 1; m.onBeforeCompile = (s, r) => {
+    const T = getTextures(); Object.assign(s.uniforms, see, GI, { uT: { value: T.a }, uN: { value: T.b }, uW: wet, uPud: puddle, uTi: wind }); s.vertexShader = 'invariant gl_Position;\nvarying vec2 vL;varying vec3 vWp,vTp,vTn,vTv;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wq=vec4(transformed,1.); mat3 mR=mat3(modelMatrix); ${one ? `vL=vec2(${one.layer}.,${one.layer}.); vTp=position*${one.scale.toFixed(2)};` : 'vL=uv; vTp=transformed;'} vTn=objectNormal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq; mR=mR*mat3(instanceMatrix);
@@ -67,9 +71,11 @@ export function worldMaterial(o = {}, one = null) { // one = { layer, scale }: j
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 n=normalize(vTn), w=pow(abs(n),vec3(7.)); w/=w.x+w.y+w.z; vec3 tp=vTp, dx=dFdx(vTp), dy=dFdy(vTp), d1,d2,d3; vec2 r1,r2,r3; float dist=length(vWp-cameraPosition), g=floor(vL.x+.001), path=clamp((vL.x-g)*1.25,0.,1.), sd=floor(vL.y+.5); float up=smoothstep(.58,.8,n.y);
           ${one ? '' : 'float near=smoothstep(20.,8.,dist); if(near>.01) tp=relief(up>.5?(path>.45?12.:g):sd,tp,n,normalize(vTv),dx,dy,near);'}
-          float mac=textureGrad(uT,vec3(vTp.xz*.017+vTp.y*.011,7.),dx.xz*.017,dy.xz*.017).a; vec4 a=one(sd,tp,w,dx,dy,d1,r1); if(up>.01&&(g!=sd||path>.02)){ vec4 b=g==sd?a:one(g,tp,w,dx,dy,d2,r2); if(g==sd){ d2=d1; r2=r1; }
-            float far=smoothstep(14.,42.,dist)*.65; if(far>.01){ vec4 b2=one(g,tp*.27+3.7,w,dx*.27,dy*.27,d3,r3); b=mix(b,b2,far); d2=mix(d2,d3,far); r2=mix(r2,r3,far); }
-            if(path>.02){ vec4 c=one(12.,tp,w,dx,dy,d3,r3); float k=smoothstep(.4,.56,path+(c.a-.5)*.3+(mac-.5)*.5); b=mix(b,c,k); d2=mix(d2,d3,k); r2=mix(r2,r3,k); } float k=smoothstep(.25,.75,up+(a.a-.5)*.5); a=mix(a,b,k); d1=mix(d1,d2,k); r1=mix(r1,r2,k); }
+          float mac=textureGrad(uT,vec3(vTp.xz*.017+vTp.y*.011,7.),dx.xz*.017,dy.xz*.017).a; bool top=up>.01&&(g!=sd||path>.02), full=top&&up>=1.; vec4 a=vec4(0.); if(!full||g==sd) a=one(sd,tp,w,dx,dy,d1,r1); if(top){ // full: płaski grunt w całości przykrywa fakturę boku
+            float pk=path+(mac-.5)*.5, k=0.; vec4 b=vec4(0.),c=b; vec3 dc=vec3(0.); vec2 rc=vec2(0.); if(path>.02&&pk>.25){ c=one(12.,tp,w,dx,dy,dc,rc); k=smoothstep(.4,.56,path+(c.a-.5)*.3+(mac-.5)*.5); }
+            if(k<1.){ if(g==sd){ b=a; d2=d1; r2=r1; } else b=one(g,tp,w,dx,dy,d2,r2);
+            float far=smoothstep(14.,42.,dist)*.65; if(far>.01){ vec4 b2=one(g,tp*.27+3.7,w,dx*.27,dy*.27,d3,r3); b=mix(b,b2,far); d2=mix(d2,d3,far); r2=mix(r2,r3,far); } }
+            if(k>=1.){ b=c; d2=dc; r2=rc; } else if(k>0.){ b=mix(b,c,k); d2=mix(d2,dc,k); r2=mix(r2,rc,k); } if(full){ a=b; d1=d2; r1=r2; } else { k=smoothstep(.25,.75,up+(a.a-.5)*.5); a=mix(a,b,k); d1=mix(d1,d2,k); r1=mix(r1,r2,k); } }
           ${one ? 'diffuseColor.rgb*=mix(vec3(1.),a.rgb,.8);' : `float mc=textureGrad(uT,vec3(vTp.zx*.0071+.3,7.),dx.zx*.0071,dy.zx*.0071).a; diffuseColor.rgb*=a.rgb*(.66+mac*.68)*mix(vec3(.94,1.,1.04),vec3(1.08,1.,.9),smoothstep(.35,.65,mc));`} gD=d1; gR=r1.x; gAO=r1.y;
           float wt=smoothstep(uW+.75,uW+.1,vWp.y+(a.a-.5)*.5)*step(uW-6.,vWp.y); ${one ? '' : `if(uPud>0.&&n.y>.97&&path>.25){ float pl=smoothstep(.53,.6,mac*.62+mc*.42-a.a*.16+(path-.6)*.05)*smoothstep(.25,.6,path)*uPud; wt=max(wt,smoothstep(0.,.5,pl)); gSp=smoothstep(.35,.85,pl); }
           if(g==3.&&up>.5&&dist<30.){ vec2 c=floor(vWp.xz*34.); float h=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); gAO+=0.; vec3 e=normalize(vWp-cameraPosition); gR=mix(gR,.0,0.); gSp=-smoothstep(.985,1.,fract(h*7.+dot(e,vec3(9.1,5.3,7.7))*1.5))*step(.6,h)*smoothstep(30.,12.,dist); }`}
@@ -82,7 +88,7 @@ export function worldMaterial(o = {}, one = null) { // one = { layer, scale }: j
 }
 // liście i trawa: kartki z wyciętą fakturą, kołyszą się na wietrze i lekko przepuszczają słońce
 export function leafMaterial(map, sway = 0.05, o = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, alphaTest: 0.42, side: 2, roughness: 0.85, ...o }); m.defines.TANIO = 1;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, alphaTest: 0.42, side: 2, roughness: 0.85, ...o }); m.defines.TANIO = m.defines.ZASLONA = 1;
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, see, GI, { uTime: wind }); s.vertexShader = 'uniform float uTime;varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 at=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
       #ifdef USE_INSTANCING

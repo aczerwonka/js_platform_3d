@@ -18,7 +18,7 @@ export function skyMesh(K) {
     void main(){ vec3 r=normalize(d); float y=max(r.y,0.), s=max(dot(r,SUN),0.); vec3 col=mix(hor,zen,1.-exp(-y*3.4)); col+=sc*(pow(s,6.)*.16+pow(s,60.)*.35);
       if(r.y>.015){ vec2 p=r.xz/(r.y+.12)*1.5+t*.006; float n=fb(p+fb(p*1.7)*.5), k=smoothstep(1.-cl,1.-cl+.32,n)*smoothstep(.015,.2,r.y), n2=fb(p+SUN.xz*.12); float lit=clamp(.62+(n-n2)*3.2,.25,1.3); vec3 cc=mix(hor*.75,sc*1.25,lit); col=mix(col,cc,k*.88); s*=1.-k*.8; }
       col+=sc*smoothstep(.99955,.9998,s)*28.*disc; gl_FragColor=vec4(col,1.); }` });
-  const o = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), m); o.frustumCulled = false; o.renderOrder = -10; return o;
+  const o = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), m); o.frustumCulled = false; o.renderOrder = 2; /* po świecie: liczy się tylko tam, gdzie naprawdę je widać */ return o;
 }
 export function environment(r, K) { const s = new THREE.Scene(), k = skyMesh(K), p = new THREE.PMREMGenerator(r); k.material.uniforms.disc.value = 0.1; s.add(k); const g = new THREE.Mesh(new THREE.CircleGeometry(190, 24).rotateX(-Math.PI / 2).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: c(K.top).multiplyScalar(0.35) })); s.add(g); const t = p.fromScene(s, 0.02, 0.5, 300); p.dispose(); k.geometry.dispose(); k.material.dispose(); g.geometry.dispose(); g.material.dispose(); return t; }
 // woda: fale, głębokość z mapy terenu, piana przy brzegu, odbicie całej sceny; tryb 1 = lawa, 2 = morze chmur
